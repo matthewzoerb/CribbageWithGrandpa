@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cribbage</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Large-text cribbage for two to four people, with chat.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<p class="notice">Early sample. Players are not connected to each other yet.</p>
+
+<!-- 1. Start: say who you are and open a table -->
+<main id="start" class="page" hidden>
+  <h1>Cribbage</h1>
+  <form id="start-form">
+    <label for="name">Your name</label>
+    <input id="name" maxlength="14" autocomplete="given-name" required>
+    <fieldset>
+      <legend>How many players?</legend>
+      <div class="choices">
+        <label><input type="radio" name="players" value="2" checked><span>2</span></label>
+        <label><input type="radio" name="players" value="3"><span>3</span></label>
+        <label><input type="radio" name="players" value="4"><span>4<small>partners</small></span></label>
+      </div>
+    </fieldset>
+    <button class="main">Open a table</button>
+  </form>
+</main>
+
+<!-- 2. Waiting: send the link and watch the seats fill -->
+<main id="waiting" class="page" hidden>
+  <h1>Waiting for players</h1>
+  <ul id="seats"></ul>
+  <label for="invite">Send this link to the other players</label>
+  <div class="row">
+    <input id="invite" readonly>
+    <button id="copy">Copy link</button>
+  </div>
+  <button id="begin" class="main">Show the sample table</button>
+</main>
+
+<!-- 3. The table: board, cards and chat together, so nothing is hidden -->
+<main id="table" hidden>
+  <section id="score" aria-label="Score">
+    <div id="scores"></div>
+    <div id="board"></div>
+  </section>
+  <section id="play" aria-label="Card table">
+    <div id="others"></div>
+    <div id="felt"></div>
+    <div id="banner"><p id="message" aria-live="polite"></p><button id="act" class="main" hidden></button></div>
+    <div id="hand"></div>
+  </section>
+  <section id="chat" aria-label="Chat">
+    <h2>Chat</h2>
+    <div id="talk" aria-live="polite" tabindex="0"></div>
+    <div id="quick"></div>
+    <form id="chat-form">
+      <label for="say">Your message</label>
+      <input id="say" maxlength="200" autocomplete="off">
+      <button>Send</button>
+    </form>
+  </section>
+</main>
+
+<script src="js/engine.js"></script>
+<script src="js/online.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "large-text-cribbage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Large-text cribbage for the browser",
+  "scripts": { "test": "node --test" }
+}
