@@ -163,7 +163,6 @@ figure { text-align: center; }
 #talk p { margin-bottom: .5rem; overflow-wrap: anywhere; }
 #talk b { display: block; font-size: 1.05rem; color: var(--side); }
 #chat-form { flex: none; }
-#chat .edit-look { flex: none; background: #e6e0cf; font-size: 1.1rem; }
 #chat :focus-visible { outline-color: #1553b5; outline-offset: 0; }
 #chat-form label { display: block; margin-bottom: .3rem; font-weight: 700; }
 #chat-form input { border: .15rem solid var(--ink); margin-bottom: .4rem; }
