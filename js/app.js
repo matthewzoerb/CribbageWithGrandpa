@@ -131,10 +131,15 @@
         A${down} ${down} 0 0 0 ${x[2]} ${BOTTOM}V${TOP}A${up} ${up} 0 0 1 ${x[3]} ${TOP}V${BOTTOM + 6}"/>`;
       for (let n = -1; n <= 120; n++) {
         const [cx, cy] = hole(n, lane, lanes);
-        out += `<circle class="hole${n > 0 && n % 30 === 0 ? ' mark' : ''}" cx="${cx}" cy="${cy}" r="4.6"/>`;
+        out += `<circle class="hole" cx="${cx}" cy="${cy}" r="4.6"/>`;
       }
     }
-    out += '<circle class="hole mark" cx="262" cy="544" r="7"/>';
+    out += '<circle class="hole" cx="262" cy="544" r="7"/>';
+    // A line across the track just past every 30th hole, as on a real board.
+    [30, 60, 90, 120].forEach((n, street) => {
+      const y = street % 2 ? BOTTOM + 7 : TOP - 7, x = 46 + street * STREET, half = lanes > 2 ? 27 : 22;
+      out += `<path class="line" d="M${x - half} ${y}H${x + half}"/>`;
+    });
     [[30, 82, TOP], [60, 154, BOTTOM], [90, 226, TOP], [120, 262, BOTTOM + 24]].forEach(([label, x, y]) => {
       out += `<text x="${x}" y="${y + 6}">${label}</text>`;
     });
@@ -144,7 +149,7 @@
     for (let lane = 0; lane < lanes; lane++) {
       for (const n of [v.back[lane] || -1, v.scores[lane]]) {
         const [cx, cy] = hole(n, lane, lanes);
-        out += `<circle class="peg side${lane}" cx="${cx}" cy="${cy}" r="7"/>`;
+        out += `<circle class="peg side${lane}" cx="${cx}" cy="${cy}" r="5.2"/>`;
       }
     }
     return `<svg viewBox="8 34 292 554" role="img" aria-label="Cribbage board">${out}</svg>`;
