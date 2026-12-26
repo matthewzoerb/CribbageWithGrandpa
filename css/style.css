@@ -44,10 +44,11 @@ fieldset { border: 0; padding: 0; margin: 1.5rem 0; }
 .you { display: flex; align-items: center; gap: 1.2rem; }
 .you > div:last-child { flex: 1; }
 .you .my-look { flex: none; width: 9rem; }
-.you .edit-look { margin-top: .6rem; font-size: 1.2rem; }
+.you #edit-look { margin-top: .6rem; font-size: 1.2rem; }
 
 #how { width: 100%; margin-top: 1rem; font-size: 1.4rem; background: transparent; color: var(--paper); border: .15rem solid var(--paper); }
 #how:hover { background: var(--baize-deep); }
+#how-to { width: min(100% - 1rem, 46rem); }
 #how-to[open] { display: flex; flex-direction: column; gap: .8rem; }
 #how-to form { display: block; flex: none; }
 #how-to .main { width: 100%; }
@@ -70,13 +71,15 @@ fieldset { border: 0; padding: 0; margin: 1.5rem 0; }
 .page .row .main { width: auto; font-size: 1.4rem; }
 
 /* Your picture */
-dialog { width: min(100% - 1rem, 46rem); max-height: calc(100% - 1rem); border: 0; border-radius: 1rem; padding: 1rem 1.5rem; background: var(--paper); color: var(--ink); }
+dialog { width: min(100% - 1rem, 54rem); max-height: calc(100% - 1rem); border: 0; border-radius: 1rem; padding: 1rem 1.5rem; background: var(--paper); color: var(--ink); }
 dialog::backdrop { background: #000a; }
 dialog h2 { font-size: 1.8rem; }
 dialog form { display: grid; grid-template-columns: 12rem 1fr; gap: .5rem 2rem; align-items: center; }
 dialog .main { grid-column: 1 / -1; }
 dialog fieldset { margin: .3rem 0; }
 dialog legend { font-weight: 700; margin: 0; }
+#look-options { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
+#look-options fieldset:nth-child(-n+4) { flex: 1 0 100%; }
 dialog fieldset div { display: flex; flex-wrap: wrap; gap: .5rem; }
 dialog label { position: relative; }
 dialog label input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }

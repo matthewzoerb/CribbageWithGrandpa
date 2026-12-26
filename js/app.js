@@ -32,37 +32,48 @@
   /* ---------- Your picture ---------- */
 
   let look;
-  try { look = JSON.parse(recall('look')); } catch {}
-  look = Avatar.clean(look);
+  function loadLook() {
+    let saved = null;
+    try { saved = JSON.parse(recall('look')); } catch {}
+    look = Avatar.clean(saved);
+  }
 
+  /** Every choice, and what picking it changes. Each picture shows the result on your own face. */
+  const NO_HAIR = { moustache: false, beard: false };
+  const swatches = key => Avatar.COLORS[key].map(([name, color], i) => ({ name, color, set: { [key]: i } }));
+  const LOOK_ROWS = [
+    ['Hair', Avatar.HAIR.map((name, i) => ({ name, set: { hair: i } }))],
+    ['Hair color', swatches('hairColor')],
+    ['Skin', swatches('skin')],
+    ['Shirt', swatches('shirt')],
+    ['Hat', [{ name: 'No hat', set: { cap: false } }, { name: 'Cap', set: { cap: true } }]],
+    ['Glasses', [{ name: 'No glasses', set: { glasses: false } }, { name: 'Glasses', set: { glasses: true } }]],
+    ['Facial hair', [{ name: 'None', set: NO_HAIR }, { name: 'Moustache', set: { ...NO_HAIR, moustache: true } },
+      { name: 'Beard', set: { ...NO_HAIR, beard: true } }]],
+  ];
+  $('look-options').innerHTML = LOOK_ROWS.map(([title, options], r) => `<fieldset><legend>${title}</legend><div>${
+    options.map((o, i) => `<label title="${o.name}"><input type="radio" name="look-${r}" value="${i}" data-row="${r}"
+      autocomplete="off" aria-label="${o.name}"><span${o.color ? ` class="swatch" style="background:${o.color}"` : ''}></span></label>`).join('')
+  }</div></fieldset>`).join('');
+
+  /** Show the current picture everywhere, and mark the choices that match it. */
   function drawLook() {
     for (const box of document.querySelectorAll('.my-look')) box.innerHTML = Avatar.draw(look);
-    // The small pictures show each choice on your own face.
-    for (const box of $('look-options').querySelectorAll('[data-try]')) {
-      box.innerHTML = Avatar.draw({ ...look, ...JSON.parse(box.dataset.try) });
+    for (const input of $('look-options').querySelectorAll('input')) {
+      const { set, color } = LOOK_ROWS[input.dataset.row][1][input.value];
+      input.checked = Object.entries(set).every(([key, value]) => look[key] === value);
+      if (!color) input.nextElementSibling.innerHTML = Avatar.draw({ ...look, ...set });
     }
   }
-  function buildLookOptions() {
-    const choice = (key, i, name, inner) => `<label title="${name}"><input type="radio" name="${key}" value="${i}"
-      aria-label="${name}"${look[key] === i ? ' checked' : ''}>${inner}</label>`;
-    const row = (title, inner) => `<fieldset><legend>${title}</legend><div>${inner}</div></fieldset>`;
-    const swatches = (title, key) => row(title, Avatar.COLORS[key].map(([name, color], i) =>
-      choice(key, i, name, `<span class="swatch" style="background:${color}"></span>`)).join(''));
-    const face = change => `<span class="face" data-try='${JSON.stringify(change)}'></span>`;
-    $('look-options').innerHTML =
-      row('Hair', Avatar.HAIR.map((name, i) => choice('hair', i, name, face({ hair: i, cap: false }))).join(''))
-      + swatches('Hair color', 'hairColor') + swatches('Skin', 'skin') + swatches('Shirt', 'shirt')
-      + row('Extras', Object.entries(Avatar.EXTRAS).map(([key, name]) => `<label title="${name}"><input type="checkbox"
-        name="${key}" aria-label="${name}"${look[key] ? ' checked' : ''}>${face({ [key]: true })}</label>`).join(''));
-  }
   $('look-options').addEventListener('change', ({ target }) => {
-    look[target.name] = target.type === 'checkbox' ? target.checked : Number(target.value);
+    Object.assign(look, LOOK_ROWS[target.dataset.row][1][target.value].set);
     remember('look', JSON.stringify(look));
     drawLook();
   });
-  for (const b of document.querySelectorAll('.edit-look')) b.addEventListener('click', () => $('look').showModal());
-  $('look').addEventListener('close', () => { if (tableId) Online.changeLook(look); });
-  buildLookOptions();
+  $('edit-look').addEventListener('click', () => { loadLook(); drawLook(); $('look').showModal(); });
+  // Also runs when the Back button brings this page back, so it never shows an old picture.
+  addEventListener('pageshow', () => { loadLook(); drawLook(); });
+  loadLook();
   drawLook();
 
   /* ---------- Which screen is showing ---------- */
@@ -421,8 +432,9 @@
   /* ---------- Begin ---------- */
 
   $('name').value = recall('name') || '';
+  $('name').addEventListener('change', () => { if ($('name').value.trim()) remember('name', $('name').value.trim()); });
   Online.onChange = draw;
   draw();
   const ready = Online.connect();
-  ready.then(() => { if (tableId) Online.watch(tableId, failed); }).catch(failed);
+  ready.then(() => { if (tableId) Online.watch(tableId, failed, { name: recall('name'), look }); }).catch(failed);
 }

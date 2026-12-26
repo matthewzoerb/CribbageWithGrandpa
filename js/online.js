@@ -59,9 +59,20 @@ const Online = (() => {
     },
 
     /** Follow a table and call onChange whenever anything there changes. */
-    watch(id, onFail) {
+    watch(id, onFail, me) {
       tableId = id;
-      db.ref(`tables/${id}`).on('value', snap => { table = snap.val(); update(); }, onFail);
+      let checked = false;
+      db.ref(`tables/${id}`).on('value', snap => {
+        table = snap.val();
+        update();
+        // If you changed your name or picture since you sat down, bring your seat up to date.
+        const seat = mySeat(), now = seat === null ? null : seatAt(seat);
+        if (checked || !now) return;
+        checked = true;
+        const name = me.name || now.name;
+        const same = name === now.name && Object.keys(me.look).every(key => now.look?.[key] === me.look[key]);
+        if (!same) ref(`seats/s${seat}`).set({ uid, name, look: me.look }).catch(onFail);
+      }, onFail);
     },
 
     /** Sit down. Taking a seat that is in use is for someone who changed computers. */
@@ -70,10 +81,6 @@ const Online = (() => {
       if (inUse) return ref(`seats/s${i}`).set(mine);
       await ref(`seats/s${i}`).transaction(now => now === null ? mine : undefined, undefined, false);
     },
-    changeLook(look) {
-      if (mySeat() !== null) ref(`seats/s${mySeat()}/look`).set(look);
-    },
-
     /** Add a move to the end of the list. If someone else got there first, try the next place. */
     async send(move) {
       if (sending) return;
