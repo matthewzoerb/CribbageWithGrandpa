@@ -79,6 +79,8 @@ dialog .main:focus-visible { outline-color: var(--side0); }
 .hole { fill: #4b2c10; }
 .hole.mark { stroke: #fff; stroke-width: 2; }
 #board text { font-size: 18px; font-weight: 700; text-anchor: middle; fill: var(--ink); }
+#board rect.sign { fill: var(--ink); }
+#board text.sign { fill: #fff; }
 .peg { fill: var(--side); stroke: #fff; stroke-width: 2; }
 
 #others { display: flex; gap: .6rem; }

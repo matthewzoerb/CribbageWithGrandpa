@@ -115,7 +115,7 @@
   function hole(n, lane, lanes) {
     const off = laneOffset(lane, lanes);
     if (n <= 0) return [46 + off, BOTTOM + 18 - n * 13];
-    if (n >= 121) return [262, 552];
+    if (n >= 121) return [262, 544];
     const street = Math.floor((n - 1) / 30), step = (n - 1) % 30;
     const along = step * 13 + Math.floor(step / 5) * 5;
     // The lanes swap sides each time the track turns back.
@@ -134,9 +134,12 @@
         out += `<circle class="hole${n > 0 && n % 30 === 0 ? ' mark' : ''}" cx="${cx}" cy="${cy}" r="4.6"/>`;
       }
     }
-    out += '<circle class="hole mark" cx="262" cy="552" r="6"/>';
-    [[30, 82, TOP], [60, 154, BOTTOM], [90, 226, TOP], [120, 262, BOTTOM + 28]].forEach(([n, x, y]) => {
-      out += `<text x="${x}" y="${y + 6}">${n}</text>`;
+    out += '<circle class="hole mark" cx="262" cy="544" r="7"/>';
+    [[30, 82, TOP], [60, 154, BOTTOM], [90, 226, TOP], [120, 262, BOTTOM + 24]].forEach(([label, x, y]) => {
+      out += `<text x="${x}" y="${y + 6}">${label}</text>`;
+    });
+    [['Start', 42, 558], ['Finish', 262, 569]].forEach(([label, x, y]) => {
+      out += `<rect class="sign" x="${x - 31}" y="${y - 12}" width="62" height="24" rx="5"/><text class="sign" x="${x}" y="${y + 6}">${label}</text>`;
     });
     for (let lane = 0; lane < lanes; lane++) {
       for (const n of [v.back[lane] || -1, v.scores[lane]]) {
@@ -144,7 +147,7 @@
         out += `<circle class="peg side${lane}" cx="${cx}" cy="${cy}" r="7"/>`;
       }
     }
-    return `<svg viewBox="8 34 292 534" role="img" aria-label="Cribbage board">${out}</svg>`;
+    return `<svg viewBox="8 34 292 554" role="img" aria-label="Cribbage board">${out}</svg>`;
   }
 
   function drawOthers(v) {
