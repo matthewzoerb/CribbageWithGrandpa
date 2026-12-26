@@ -1,44 +1,133 @@
-/* The connection between players.
+/* The connection between players, through Firebase Realtime Database.
  *
- * PLACEHOLDER: everything here stays on this one page, with made-up players.
- * The rest of the site only uses open(), send(), say() and onChange, so the
- * real connection can replace this file without changing the screens.
+ * tables/<id>/info    number of players and the seed for the shuffle
+ *            /seats   who sits where: s0 to s3
+ *            /here    which seats are connected now
+ *            /moves   every move in order: m000000, m000001, ...
+ *            /chat    messages
+ *
+ * Knowing a table's link is what lets someone in, so the id is long and random.
  */
 const Online = (() => {
   'use strict';
-  const SAMPLES = [
-    { name: 'Ruth', look: { skin: 0, hair: 3, hairColor: 0, shirt: 2, glasses: true } },
-    { name: 'Walter', look: Avatar.DEFAULT },
-    { name: 'June', look: { skin: 3, hair: 2, hairColor: 1, shirt: 1 } },
-  ];
-  let state, people, chat;
+  let db, uid, table, tableId, game, moves = [], sending = false, connected = false, hereAs = null;
 
-  const table = {
-    onChange: () => {},
-
-    /** Open a table. The sample deals a hand in which you lead. */
-    open({ name, look, players }) {
-      people = [{ name, look }, ...SAMPLES.slice(0, players - 1)];
-      chat = [{ seat: 1, text: 'Hello! Ready when you are.' }];
-      state = Cribbage.newGame({ players, seed: 5 });
-      state.dealer = players - 1;
-      state = Cribbage.apply(state, { type: 'next' });
-      for (let seat = 1; seat < players; seat++) {
-        const cards = state.hands[seat].slice(0, Cribbage.discardCount(players));
-        state = Cribbage.apply(state, { type: 'discard', seat, cards });
-      }
-      state.scores = [47, 62, 38].slice(0, state.scores.length);
-      state.back = [41, 54, 36].slice(0, state.scores.length);
-      table.onChange();
-    },
-    get isOpen() { return Boolean(state); },
-    get names() { return people.map(p => p.name); },
-    get looks() { return people.map(p => p.look); },
-    get chat() { return chat; },
-    get view() { return Cribbage.viewFor(state, 0); },
-
-    send(action) { state = Cribbage.apply(state, { ...action, seat: 0 }); table.onChange(); },
-    say(text) { chat.push({ seat: 0, text }); table.onChange(); },
+  const newSeed = () => crypto.getRandomValues(new Int32Array(1))[0];
+  const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), n => (n % 32).toString(32)).join('');
+  const ref = path => db.ref(`tables/${tableId}/${path}`);
+  const seatAt = i => table?.seats?.[`s${i}`];
+  const mySeat = () => {
+    for (let i = 0; i < (table?.info.players || 0); i++) if (seatAt(i)?.uid === uid) return i;
+    return null;
   };
-  return table;
+
+  const online = {
+    onChange: () => {},
+    /** 'connecting', 'none' (no such table), 'join', 'waiting' or 'playing' */
+    status: 'connecting',
+    get connected() { return connected; },
+    get sending() { return sending; },
+    get players() { return table.info.players; },
+    get seats() { return Array.from({ length: table.info.players }, (_, i) => seatAt(i) || null); },
+    get names() { return online.seats.map(s => s ? String(s.name) : ''); },
+    get looks() { return online.seats.map(s => s?.look); },
+    get seat() { return mySeat(); },
+    isHere: i => Boolean(table?.here?.[`s${i}`]),
+    get chat() { return Object.values(table?.chat || {}).slice(-100); },
+    get view() { return Cribbage.viewFor(game.state, mySeat()); },
+
+    /** Sign in without an account. The browser remembers who it is. */
+    async connect() {
+      const app = firebase.initializeApp(firebaseConfig);
+      const { user } = await app.auth().signInAnonymously();
+      uid = user.uid;
+      db = app.database();
+      db.ref('.info/connected').on('value', snap => {
+        connected = snap.val() === true;
+        hereAs = null;
+        sayHere();
+        online.onChange();
+      });
+    },
+
+    /** Open a new table and sit in the first seat. Returns the table's id. */
+    async create({ name, look, players }) {
+      tableId = newId();
+      await ref('info').set({ players, seed: newSeed(), created: firebase.database.ServerValue.TIMESTAMP });
+      await ref('seats/s0').set({ uid, name, look });
+      return tableId;
+    },
+
+    /** Follow a table and call onChange whenever anything there changes. */
+    watch(id, onFail) {
+      tableId = id;
+      db.ref(`tables/${id}`).on('value', snap => { table = snap.val(); update(); }, onFail);
+    },
+
+    /** Sit down. Taking a seat that is in use is for someone who changed computers. */
+    async sit(i, { name, look }, inUse = false) {
+      const mine = { uid, name, look };
+      if (inUse) return ref(`seats/s${i}`).set(mine);
+      await ref(`seats/s${i}`).transaction(now => now === null ? mine : undefined, undefined, false);
+    },
+    changeLook(look) {
+      if (mySeat() !== null) ref(`seats/s${mySeat()}/look`).set(look);
+    },
+
+    /** Add a move to the end of the list. If someone else got there first, try the next place. */
+    async send(move) {
+      if (sending) return;
+      sending = true;
+      online.onChange();
+      try {
+        for (let n = moves.length; ; n = Math.max(n + 1, moves.length)) {
+          const place = ref(`moves/m${String(n).padStart(6, '0')}`);
+          const { committed } = await place.transaction(
+            now => now === null ? { ...move, seat: mySeat() } : undefined, undefined, false);
+          if (committed || move.type === 'again') break;
+        }
+      } finally {
+        sending = false;
+        online.onChange();
+      }
+    },
+    say(text) { return ref('chat').push({ seat: mySeat(), text }); },
+
+    /** Go past a pause: the next hand to count, the next deal, or a new game. */
+    async proceed() {
+      if (Replay.proceed(game, moves)) return online.onChange();
+      await online.send({ type: 'again', seed: newSeed() });
+      Replay.proceed(game, moves);
+      online.onChange();
+    },
+  };
+
+  function sayHere() {
+    const seat = mySeat();
+    if (!connected || seat === null || hereAs === seat) return;
+    hereAs = seat;
+    const here = ref(`here/s${seat}`);
+    here.onDisconnect().remove();
+    here.set(true);
+  }
+
+  function update() {
+    if (!table?.info) online.status = 'none';
+    else {
+      moves = [];
+      for (const key of Object.keys(table.moves || {}).sort()) {
+        if (key !== `m${String(moves.length).padStart(6, '0')}`) break;
+        const move = table.moves[key];
+        moves.push(move.cards ? { ...move, cards: Object.values(move.cards) } : move);
+      }
+      const first = !game;
+      if (first) game = Replay.start(table.info);
+      Replay.advance(game, moves, first);
+      sayHere();
+      online.status = mySeat() === null ? 'join' : online.seats.every(Boolean) ? 'playing' : 'waiting';
+    }
+    online.onChange();
+  }
+
+  return online;
 })();

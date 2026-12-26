@@ -18,11 +18,21 @@
   const card = (c, extra = '') => `<div class="${cardClass(c)} ${extra}" role="img" aria-label="${C.cardName(c)}">${cardInner(c)}</div>`;
 
   let picked = [];
+  const tableId = new URLSearchParams(location.search).get('table');
+  const remember = (key, value) => { try { localStorage.setItem(`cribbage-${key}`, value); } catch {} };
+  const recall = key => { try { return localStorage.getItem(`cribbage-${key}`); } catch { return null; } };
+  /** Replace what is inside an element, but only if it changed. */
+  const drawn = {};
+  function put(id, html) {
+    if (drawn[id] === html) return false;
+    $(id).innerHTML = drawn[id] = html;
+    return true;
+  }
 
   /* ---------- Your picture ---------- */
 
   let look;
-  try { look = JSON.parse(localStorage.getItem('cribbage-look')); } catch {}
+  try { look = JSON.parse(recall('look')); } catch {}
   look = Avatar.clean(look);
 
   function drawLook() {
@@ -47,66 +57,129 @@
   }
   $('look-options').addEventListener('change', ({ target }) => {
     look[target.name] = target.type === 'checkbox' ? target.checked : Number(target.value);
-    try { localStorage.setItem('cribbage-look', JSON.stringify(look)); } catch {}
+    remember('look', JSON.stringify(look));
     drawLook();
   });
-  $('edit-look').addEventListener('click', () => $('look').showModal());
+  for (const b of document.querySelectorAll('.edit-look')) b.addEventListener('click', () => $('look').showModal());
+  $('look').addEventListener('close', () => { if (tableId) Online.changeLook(look); });
   buildLookOptions();
   drawLook();
 
   /* ---------- Which screen is showing ---------- */
 
-  function show(name) {
-    for (const page of document.querySelectorAll('main')) page.hidden = page.id !== name;
-    if (name === 'table') drawTable();
-  }
-  function route() {
-    const name = location.hash.slice(1);
-    show(Online.isOpen && ['waiting', 'table'].includes(name) ? name : 'start');
+  let trouble = '', returning = false, busy = false;
+
+  function draw() {
+    const { status } = Online;
+    let page = 'start';
+    if (tableId && status === 'waiting') page = 'waiting';
+    if (tableId && status === 'playing') page = 'table';
+    for (const el of document.querySelectorAll('main')) el.hidden = el.id !== page;
+
+    let notice = trouble;
+    if (!notice && tableId && status === 'connecting') notice = 'Connecting...';
+    else if (!notice && tableId && status === 'none') notice = 'That table was not found. Check the link, or open a new table.';
+    else if (!notice && tableId && !Online.connected) notice = 'The internet connection was lost. Trying to reconnect...';
+    $('notice').textContent = notice;
+    $('notice').hidden = !notice;
+
+    if (page === 'start') drawStart();
+    if (page === 'waiting') drawWaiting();
+    if (page === 'table') drawTable();
+    else document.title = 'Cribbage';
   }
 
-  $('start-form').addEventListener('submit', e => {
+  function failed(error) {
+    console.error(error);
+    trouble = /permission.denied/i.test(`${error?.code} ${error?.message}`)
+      ? 'The game database refused this. Its access rules may not be published yet.'
+      : 'Something went wrong. Check the internet connection, then refresh this page.';
+    draw();
+  }
+
+  const seatRow = (i, extra) => {
+    const s = Online.seats[i], partners = Online.players === 4;
+    const team = partners ? ` side${i % 2}` : '';
+    return `<li class="seat${team}">${s ? Avatar.draw(s.look) : '<span class="empty"></span>'}
+      <span><b>${s ? esc(s.name) : 'Empty seat'}</b>${partners ? `<small>${i % 2 ? 'Red' : 'Blue'} team</small>` : ''}</span>${extra}</li>`;
+  };
+
+  function drawStart() {
+    const joining = Online.status === 'join', last = recall('table');
+    $('back').hidden = Boolean(tableId) || !last;
+    $('back').href = `?table=${encodeURIComponent(last)}`;
+    $('start-form').hidden = Boolean(tableId) && Online.status === 'connecting';
+    $('new-table').hidden = joining;
+    $('join-table').hidden = !joining;
+    $('start-title').textContent = joining ? 'Join the game' : 'Cribbage';
+    if (!joining) return;
+    put('join-seats', Online.seats.map((s, i) => seatRow(i,
+      !s ? `<button class="main" name="seat" value="${i}">Sit here</button>`
+        : returning ? `<button name="seat" value="${i}">This is me</button>` : '')).join(''));
+    $('returning').hidden = returning;
+  }
+  $('how').addEventListener('click', () => { $('how-to').showModal(); $('how-to').querySelector('.help').scrollTop = 0; });
+  $('returning').addEventListener('click', () => { returning = true; draw(); });
+
+  $('start-form').addEventListener('submit', async e => {
     e.preventDefault();
-    const name = $('name').value.trim() || 'You';
-    try { localStorage.setItem('cribbage-name', name); } catch {}
-    picked = [];
-    Online.open({ name, look, players: Number(new FormData(e.target).get('players')) });
-    drawWaiting();
-    location.hash = 'waiting';
+    if (busy) return;
+    const name = $('name').value.trim();
+    if (!name) return $('name').focus();
+    remember('name', name);
+    busy = true;
+    try {
+      const seat = e.submitter?.name === 'seat' ? Number(e.submitter.value)
+        : Online.status === 'join' ? Online.seats.indexOf(null) : null;
+      if (seat === null) {
+        await ready;
+        const id = await Online.create({ name, look, players: Number(new FormData(e.target).get('players')) });
+        location.href = `${location.pathname}?table=${id}`;
+      } else if (seat >= 0) await Online.sit(seat, { name, look }, Boolean(Online.seats[seat]));
+    } catch (error) { failed(error); }
+    busy = false;
   });
 
   function drawWaiting() {
-    const { names } = Online;
-    $('seats').innerHTML = names.map((n, i) =>
-      `<li>${Avatar.draw(Online.looks[i])}<span><b>${esc(n)}</b> ${i ? 'sample player' : 'you'}${names.length === 4 && i === 2 ? ', your partner' : ''}</span></li>`).join('');
-    $('invite').value = 'The link will appear here';
+    remember('table', tableId);
+    $('invite').value = location.href;
+    put('seats', Online.seats.map((s, i) => seatRow(i, i === Online.seat ? '<em>You</em>' : '')).join(''));
   }
   $('copy').addEventListener('click', async () => {
     $('invite').select();
     try { await navigator.clipboard.writeText($('invite').value); $('copy').textContent = 'Copied'; } catch {}
   });
-  $('begin').addEventListener('click', () => { location.hash = 'table'; });
 
   /* ---------- The table ---------- */
 
   const nameOf = seat => Online.names[seat];
+  const isMe = seat => seat === Online.seat;
+  const who = seat => isMe(seat) ? 'You' : nameOf(seat);
+  const whose = seat => isMe(seat) ? 'Your' : `${nameOf(seat)}'s`;
+  const list = names => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const pointsWord = n => `${n} point${n === 1 ? '' : 's'}`;
 
   function drawTable() {
+    remember('table', tableId);
     const v = Online.view;
+    picked = picked.filter(c => v.hand.includes(c));
     drawScores(v);
     drawOthers(v);
-    drawFelt(v);
+    if (v.phase === 'cut') drawCut(v);
+    else if (v.show) drawCounting(v);
+    else drawFelt(v);
     drawBanner(v);
     drawHand(v);
     drawChat();
+    drawSkunk(v);
+    document.title = myMove(v) ? 'Your turn! Cribbage' : 'Cribbage';
   }
 
   function drawScores(v) {
-    const label = side => v.players === 4
-      ? `${esc(nameOf(side))} and ${esc(nameOf(side + 2))}` : esc(nameOf(side));
-    $('scores').innerHTML = v.scores.map((n, side) =>
-      `<div class="side${side}"><span>${label(side)}</span><b>${n}</b></div>`).join('');
-    $('board').innerHTML = board(v);
+    const label = side => esc(sideName(v, side));
+    put('scores', v.scores.map((n, side) =>
+      `<div class="side${side}"><span>${label(side)}</span><b>${n}</b></div>`).join(''));
+    put('board', board(v));
   }
 
   /** A wooden board: four streets of 30 holes, up, down, up and down to 121. */
@@ -155,26 +228,82 @@
     return `<svg viewBox="8 34 292 554" role="img" aria-label="Cribbage board">${out}</svg>`;
   }
 
+  /** The other players, in the order they play after you. */
   function drawOthers(v) {
+    const order = Array.from({ length: v.players - 1 }, (_, i) => (v.seat + 1 + i) % v.players);
     $('others').className = `players${v.players}`;
-    $('others').innerHTML = Online.names.map((n, seat) => seat === v.seat ? '' : `
-      <div class="player side${C.sideOf(v.players, seat)}${v.turn === seat ? ' turn' : ''}">
+    put('others', order.map(seat => {
+      const thinking = v.turn === seat || (v.phase === 'discard' && !v.discarded[seat]);
+      return `<div class="player side${C.sideOf(v.players, seat)}${thinking ? ' turn' : ''}">
         ${Avatar.draw(Online.looks[seat], v.cardsLeft[seat])}
-        <b>${esc(n)}</b>
+        <b>${esc(nameOf(seat))}</b>
         <div>
-          ${v.players === 4 && seat === 2 ? '<span>Partner</span>' : ''}
+          ${v.players === 4 && seat === (v.seat + 2) % 4 ? '<span>Partner</span>' : ''}
           ${v.dealer === seat ? '<span>Dealer</span>' : ''}
+          ${Online.isHere(seat) ? '' : '<span class="away">Away</span>'}
           <span class="unseen">${v.cardsLeft[seat]} cards</span>
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join(''));
+  }
+
+  const laid = p => `<figure>${card(p.card)}<figcaption>${esc(who(p.seat))}</figcaption></figure>`;
+
+  function drawCut(v) {
+    put('felt', `<div class="pile spread">${v.cuts.map((c, seat) => laid({ card: c, seat })).join('')}</div>`);
   }
 
   function drawFelt(v) {
-    const pile = v.pile.map(p => `<figure>${card(p.card)}<figcaption>${esc(nameOf(p.seat))}</figcaption></figure>`).join('');
-    $('felt').innerHTML = `
+    // When the count goes back to zero, the last cards stay in view until the next one is laid.
+    const done = !v.pile.length && v.old.length > 0;
+    put('felt', `
       <figure class="cut">${v.starter === null ? '<div class="card back"></div>' : card(v.starter)}<figcaption>Cut card</figcaption></figure>
-      <div class="pile">${pile}</div>
-      <div class="count"><span>Count</span><b>${v.count}</b></div>`;
+      <div class="pile${done ? ' done' : ''}">${(done ? v.old : v.pile).map(laid).join('')}</div>
+      <div class="count"><span>Count</span><b>${v.count}</b></div>`);
+  }
+
+  /* ---------- Saying what was scored ---------- */
+
+  const SIZE = { 2: 'Pair', 3: 'Three', 4: 'Four' };
+  function partName(p) {
+    const some = p.times > 1 ? `${p.times} ` : '';
+    switch (p.kind) {
+      case 'fifteen': return p.times > 1 ? `${some}fifteens` : 'Fifteen';
+      case 'thirtyone': return 'Thirty-one';
+      case 'same': return p.size === 2 ? `Pair of ${rankWord(p.rank)}` : `${SIZE[p.size]} ${rankWord(p.rank)}`;
+      case 'run': return p.times > 1 ? `${some}runs of ${p.size}` : `Run of ${p.size}`;
+      case 'flush': return `Flush of ${p.size}`;
+      case 'nobs': return 'Jack of the cut suit';
+      case 'go': return 'Go';
+      case 'last': return 'Last card';
+    }
+  }
+  const rankWord = r => `${C.rankName(r)}${r === 6 ? 'es' : 's'}`;
+
+  function drawCounting(v) {
+    const { cards, parts, total } = v.show;
+    put('felt', `<div class="counting">
+      <div class="pile spread">${cards.map(c => card(c)).join('')}
+        <figure class="cut">${card(v.starter)}<figcaption>Cut card</figcaption></figure></div>
+      <table><tbody>${parts.map(p => `<tr><td>${partName(p)}</td><td>${p.points}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><th>${total ? 'Total' : 'No points'}</th><td>${total}</td></tr></tfoot></table>
+    </div>`);
+  }
+
+  /** What just happened, in one line. */
+  function news(v) {
+    const e = v.event;
+    if (!e) return '';
+    if (e.type === 'starter') {
+      return e.points ? `The cut card is a jack. ${who(e.seat)} ${isMe(e.seat) ? 'get' : 'gets'} 2 points.` : `The cut card is the ${C.cardName(e.card)}.`;
+    }
+    if (e.type === 'go') return `${who(e.seat)} said go.`;
+    const parts = v.said[e.seat].parts, last = [...v.played].reverse().find(p => p.seat === e.seat);
+    const points = parts.reduce((t, p) => t + p.points, 0);
+    // The card itself was already reported if others have said go since.
+    if (e.type === 'point' && e.kind === 'go') return `${who(e.seat)} ${isMe(e.seat) ? 'get' : 'gets'} 1 point for the go.`;
+    return `${who(e.seat)} played the ${C.cardName(last.card)}${points
+      ? `: ${list(parts.map(partName)).toLowerCase()}, ${pointsWord(points)}` : ''}.`;
   }
 
   function need(v) { return v.phase === 'discard' ? C.discardCount(v.players) : 1; }
@@ -182,32 +311,74 @@
     return v.phase === 'discard' ? !v.discarded[v.seat] : v.phase === 'play' && v.turn === v.seat;
   }
 
+  const sideName = (v, side) => v.players === 4 ? `${nameOf(side)} and ${nameOf(side + 2)}` : nameOf(side);
+  const beaten = (v, limit) => v.scores.flatMap((n, side) => side !== v.winner && n < limit ? [side] : []);
+  function skunkText(v) {
+    const twice = beaten(v, C.DOUBLE_SKUNK), once = beaten(v, C.SKUNK).filter(side => !twice.includes(side));
+    const line = (sides, what) => sides.length ? `${what} for ${list(sides.map(side => sideName(v, side)))}!` : '';
+    return [line(twice, 'Double skunk'), line(once, 'Skunk')].filter(Boolean).join(' ');
+  }
+  let skunkShown = false;
+  function drawSkunk(v) {
+    if (v.phase !== 'over') { if (skunkShown) Skunk.hide(); skunkShown = false; return; }
+    if (skunkShown || !beaten(v, C.SKUNK).length) return;
+    skunkShown = true;
+    const twice = beaten(v, C.DOUBLE_SKUNK).length > 0;
+    Skunk.show(twice ? 'Double skunk!' : 'Skunk!', twice ? 2 : 1);
+  }
+
+  const others = v => list(v.discarded.flatMap((d, seat) => d ? [] : [nameOf(seat)]));
+
+  /** The one line that says what to do now, and the button for doing it. */
   function drawBanner(v) {
-    const crib = v.dealer === v.seat ? 'your' : `${nameOf(v.dealer)}'s`;
-    let text = '', act = '';
-    if (v.phase === 'discard' && myMove(v)) {
+    const crib = isMe(v.dealer) ? 'your' : `${nameOf(v.dealer)}'s`;
+    let text = '', act = '', small = news(v);
+    if (v.phase === 'cut') {
+      text = `${who(v.dealer)} ${isMe(v.dealer) ? 'deal' : 'deals'} first`;
+      small = 'The lowest card deals.';
+      act = 'Deal the cards';
+    } else if (v.phase === 'discard' && myMove(v)) {
       text = `Pick ${need(v) === 1 ? '1 card' : '2 cards'} for ${crib} crib`;
       if (picked.length === need(v)) act = 'Put in the crib';
+    } else if (v.phase === 'discard') {
+      text = `Waiting for ${others(v)}`;
     } else if (v.phase === 'play' && myMove(v)) {
       text = 'Your turn. Play a card';
       if (picked.length) act = `Play the ${C.cardName(picked[0])}`;
       else if (!C.legalCards(v.hand, v.count).length) { text = 'You cannot play'; act = 'Say go'; }
     } else if (v.phase === 'play') {
       text = `Waiting for ${nameOf(v.turn)}`;
+    } else if (v.phase === 'playdone') {
+      text = 'All the cards are played';
+      act = 'Count the hands';
+    } else if (v.phase === 'show') {
+      text = `${whose(v.show.seat)} ${v.show.crib ? 'crib' : 'hand'}: ${pointsWord(v.show.total)}`;
+      act = v.show.crib ? 'Deal the next hand' : 'Continue';
+    } else if (v.phase === 'over') {
+      const mine = v.winner === C.sideOf(v.players, v.seat);
+      text = mine ? (v.players === 4 ? 'Your team wins!' : 'You win!') : `${sideName(v, v.winner)} ${v.players === 4 ? 'win' : 'wins'}`;
+      const skunk = skunkText(v);
+      small = `${v.show ? `${whose(v.show.seat)} ${v.show.crib ? 'crib' : 'hand'} scored ${v.show.total}.` : small}${skunk ? ` ${skunk}` : ''}`;
+      act = 'Play again';
     }
-    $('message').textContent = text;
-    $('banner').classList.toggle('mine', myMove(v));
+    if (Online.sending) { act = ''; small = 'Sending...'; }
+    if ($('message').textContent !== text) $('message').textContent = text;
+    if ($('news').textContent !== small) $('news').textContent = small;
+    $('banner').classList.toggle('mine', myMove(v) || Boolean(act));
     $('act').hidden = !act;
     $('act').textContent = act;
   }
 
   function drawHand(v) {
-    const mine = myMove(v);
-    $('hand').innerHTML = v.hand.map(c => {
+    const mine = myMove(v) && !Online.sending;
+    $('hand').hidden = v.phase === 'cut' || Boolean(v.show);
+    const focused = document.activeElement?.id;
+    const changed = put('hand', v.hand.map(c => {
       const blocked = !mine || (v.phase === 'play' && C.value(c) + v.count > 31);
       return `<button id="card-${c}" data-card="${c}" class="${cardClass(c)}" aria-label="${C.cardName(c)}"
         aria-pressed="${picked.includes(c)}"${blocked ? ' disabled' : ''}>${cardInner(c)}</button>`;
-    }).join('');
+    }).join(''));
+    if (changed && focused?.startsWith('card-')) $(focused)?.focus();
   }
 
   // Click a card to lift it, then press the button. A wrong click costs nothing.
@@ -218,37 +389,40 @@
     picked = picked.includes(c) ? picked.filter(x => x !== c) : [...picked, c].slice(-need(v));
     drawBanner(v);
     drawHand(v);
-    $(`card-${c}`).focus();
   });
   $('act').addEventListener('click', () => {
     const v = Online.view, cards = picked;
     picked = [];
-    if (v.phase === 'discard') Online.send({ type: 'discard', cards });
-    else if (cards.length) Online.send({ type: 'play', card: cards[0] });
-    else Online.send({ type: 'go' });
+    let done;
+    if (!myMove(v)) done = Online.proceed();
+    else if (v.phase === 'discard') done = Online.send({ type: 'discard', cards });
+    else if (cards.length) done = Online.send({ type: 'play', card: cards[0] });
+    else done = Online.send({ type: 'go' });
+    done.catch(failed);
   });
 
   /* ---------- Chat ---------- */
 
   function drawChat() {
     // The name appears once above a run of messages from the same person.
-    $('talk').innerHTML = Online.chat.map((m, i, all) => {
+    const changed = put('talk', Online.chat.map((m, i, all) => {
       const name = i && all[i - 1].seat === m.seat ? '' : `<b>${esc(nameOf(m.seat))}</b> `;
-      return `<p class="${m.seat === 0 ? 'me' : ''}">${name}${esc(m.text)}</p>`;
-    }).join('');
-    $('talk').scrollTop = $('talk').scrollHeight;
+      return `<p class="side${C.sideOf(Online.players, m.seat)}">${name}${esc(m.text)}</p>`;
+    }).join(''));
+    if (changed) $('talk').scrollTop = $('talk').scrollHeight;
   }
   $('chat-form').addEventListener('submit', e => {
     e.preventDefault();
     const text = $('say').value.trim();
-    if (text) Online.say(text);
+    if (text) Online.say(text).catch(failed);
     $('say').value = '';
   });
 
   /* ---------- Begin ---------- */
 
-  try { $('name').value = localStorage.getItem('cribbage-name') || ''; } catch {}
-  Online.onChange = () => { if (!$('table').hidden) drawTable(); };
-  addEventListener('hashchange', route);
-  route();
+  $('name').value = recall('name') || '';
+  Online.onChange = draw;
+  draw();
+  const ready = Online.connect();
+  ready.then(() => { if (tableId) Online.watch(tableId, failed); }).catch(failed);
 }

@@ -10,7 +10,8 @@ const Cribbage = (() => {
   'use strict';
 
   const TARGET = 121;
-  const SKUNK = 91;
+  const SKUNK = 91;        // a loser below this is skunked
+  const DOUBLE_SKUNK = 61; // and below this, doubly so
   const SUITS = ['spades', 'hearts', 'diamonds', 'clubs'];
   const RANKS = ['', 'ace', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'jack', 'queen', 'king'];
 
@@ -288,7 +289,7 @@ const Cribbage = (() => {
   }
 
   return {
-    TARGET, SKUNK, rank, suit, value, byRank, cardName, rankName, scoreHand, scorePlay,
+    TARGET, SKUNK, DOUBLE_SKUNK, rank, suit, value, byRank, cardName, rankName, scoreHand, scorePlay,
     sideOf, sideCount, discardCount, legalCards, newGame, apply, viewFor,
   };
 })();

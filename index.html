@@ -5,45 +5,54 @@
 <title>Cribbage</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Large-text cribbage for two to four people, with chat.">
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
-<p class="notice">Early sample. Players are not connected to each other yet.</p>
+<!-- Shown only when something is wrong or slow -->
+<p id="notice" class="notice" role="status" hidden></p>
 
-<!-- 1. Start: say who you are and open a table -->
+<!-- 1. Start: say who you are, then open a table or take a seat at one -->
 <main id="start" class="page" hidden>
-  <h1>Cribbage</h1>
+  <h1 id="start-title">Cribbage</h1>
+  <a id="back" class="button main" hidden>Go back to your table</a>
   <form id="start-form">
     <div class="you">
       <div class="my-look"></div>
       <div>
         <label for="name">Your name</label>
         <input id="name" maxlength="14" autocomplete="given-name" required>
-        <button type="button" id="edit-look">Change your picture</button>
+        <button type="button" class="edit-look">Change your picture</button>
       </div>
     </div>
-    <fieldset>
-      <legend>How many players?</legend>
-      <div class="choices">
-        <label><input type="radio" name="players" value="2" checked><span>2</span></label>
-        <label><input type="radio" name="players" value="3"><span>3</span></label>
-        <label><input type="radio" name="players" value="4"><span>4<small>partners</small></span></label>
-      </div>
-    </fieldset>
-    <button class="main">Open a table</button>
+    <div id="new-table">
+      <fieldset>
+        <legend>How many players?</legend>
+        <div class="choices">
+          <label><input type="radio" name="players" value="2" checked><span>2</span></label>
+          <label><input type="radio" name="players" value="3"><span>3</span></label>
+          <label><input type="radio" name="players" value="4"><span>4<small>partners</small></span></label>
+        </div>
+      </fieldset>
+      <button class="main">Open a table</button>
+    </div>
+    <div id="join-table" hidden>
+      <ul id="join-seats" class="seats"></ul>
+      <button type="button" id="returning">I already have a seat here</button>
+    </div>
   </form>
+  <button type="button" id="how">How to play</button>
 </main>
 
 <!-- 2. Waiting: send the link and watch the seats fill -->
 <main id="waiting" class="page" hidden>
   <h1>Waiting for players</h1>
-  <ul id="seats"></ul>
   <label for="invite">Send this link to the other players</label>
   <div class="row">
     <input id="invite" readonly>
-    <button id="copy">Copy link</button>
+    <button id="copy" class="main">Copy link</button>
   </div>
-  <button id="begin" class="main">Show the sample table</button>
+  <ul id="seats" class="seats"></ul>
+  <p>The game starts when every seat is taken.</p>
 </main>
 
 <!-- 3. The table: board, cards and chat together, so nothing is hidden -->
@@ -55,7 +64,10 @@
   <section id="play" aria-label="Card table">
     <div id="others"></div>
     <div id="felt"></div>
-    <div id="banner"><p id="message" aria-live="polite"></p><button id="act" class="main" hidden></button></div>
+    <div id="banner">
+      <div aria-live="polite"><p id="message"></p><p id="news"></p></div>
+      <button id="act" class="main" hidden></button>
+    </div>
     <div id="hand"></div>
   </section>
   <section id="chat" aria-label="Chat">
@@ -66,8 +78,46 @@
       <input id="say" maxlength="200" autocomplete="off">
       <button>Send</button>
     </form>
+    <button type="button" class="edit-look">Change your picture</button>
   </section>
 </main>
+
+<!-- How to play -->
+<dialog id="how-to" aria-labelledby="how-title">
+  <h2 id="how-title">How to play</h2>
+  <div class="help">
+    <h3>The goal</h3>
+    <p>Be the first to reach 121 points. You score while the cards are played, and again when the hands are counted. The game keeps score for you. A loser with 90 points or fewer is skunked, and with 60 or fewer it is a double skunk.</p>
+
+    <h3>Starting a game</h3>
+    <p>Type your name, choose how many players, and open a table. Send the link to the others. The game starts when every seat is taken. With four players, you and the person across from you are partners and share a score.</p>
+
+    <h3>Each deal</h3>
+    <ol>
+      <li><b>The crib.</b> With two players, everyone gets six cards and puts two in the crib. With three or four players, everyone gets five and puts one in, and with three players one more card is dealt to the crib. The crib is an extra hand that belongs to the dealer.</li>
+      <li><b>The cut card.</b> One card is turned up. If it is a jack, the dealer gets 2 points.</li>
+      <li><b>Playing.</b> Starting after the dealer, take turns laying a card. The count goes up by each card's value and cannot pass 31. Aces count 1, and face cards count 10. If you cannot play, say go. The last player able to lay a card gets 1 point, or 2 for reaching exactly 31, and the count starts again at zero.</li>
+      <li><b>Counting.</b> Each hand is counted with the cut card, starting after the dealer. The dealer's hand is next, and the crib is last. Then the deal passes on.</li>
+    </ol>
+
+    <h3>Points</h3>
+    <table>
+      <tr><td>Cards adding up to 15</td><td>2</td></tr>
+      <tr><td>Pair</td><td>2</td></tr>
+      <tr><td>Three of a kind</td><td>6</td></tr>
+      <tr><td>Four of a kind</td><td>12</td></tr>
+      <tr><td>Run of three or more</td><td>1 per card</td></tr>
+      <tr><td>Four cards of one suit in your hand (not in the crib)</td><td>4</td></tr>
+      <tr><td>All five cards of one suit, with the cut card</td><td>5</td></tr>
+      <tr><td>Jack of the same suit as the cut card</td><td>1</td></tr>
+    </table>
+    <p>Fifteens, pairs and runs also score while the cards are being played. Flushes and the jack count only in the hands.</p>
+
+    <h3>Using this site</h3>
+    <p>Click a card to lift it, then press the yellow button to play it. There is no time limit. If you close the page, open the same link to carry on.</p>
+  </div>
+  <form method="dialog"><button class="main">Close</button></form>
+</dialog>
 
 <!-- Change your picture -->
 <dialog id="look" aria-labelledby="look-title">
@@ -79,9 +129,15 @@
   </form>
 </dialog>
 
-<script src="js/engine.js?v=6"></script>
-<script src="js/avatar.js?v=6"></script>
-<script src="js/online.js?v=6"></script>
-<script src="js/app.js?v=6"></script>
+<script src="js/vendor/firebase-app-compat.js?v=7"></script>
+<script src="js/vendor/firebase-auth-compat.js?v=7"></script>
+<script src="js/vendor/firebase-database-compat.js?v=7"></script>
+<script src="js/config.js?v=7"></script>
+<script src="js/engine.js?v=7"></script>
+<script src="js/replay.js?v=7"></script>
+<script src="js/avatar.js?v=7"></script>
+<script src="js/skunk.js?v=7"></script>
+<script src="js/online.js?v=7"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>

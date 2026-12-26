@@ -1,0 +1,54 @@
+{
+  "rules": {
+    "tables": {
+      "$table": {
+        ".read": "auth != null",
+        "info": {
+          ".write": "auth != null && !data.exists() && $table.matches(/^[a-z0-9]{12}$/)",
+          ".validate": "newData.hasChildren(['players', 'seed', 'created'])",
+          "players": { ".validate": "newData.val() === 2 || newData.val() === 3 || newData.val() === 4" },
+          "seed": { ".validate": "newData.isNumber()" },
+          "created": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        },
+        "seats": {
+          "$seat": {
+            ".write": "auth != null && newData.exists() && root.child('tables').child($table).child('info').exists()",
+            ".validate": "newData.hasChildren(['uid', 'name']) && ($seat === 's0' || $seat === 's1' || ($seat === 's2' && root.child('tables').child($table).child('info/players').val() > 2) || ($seat === 's3' && root.child('tables').child($table).child('info/players').val() > 3))",
+            "uid": { ".validate": "newData.val() === auth.uid" },
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 14" },
+            "look": { "$part": { ".validate": "$part.length < 12 && (newData.isNumber() || newData.isBoolean())" } },
+            "$other": { ".validate": false }
+          }
+        },
+        "here": {
+          "$seat": {
+            ".write": "auth != null && root.child('tables').child($table).child('seats').child($seat).child('uid').val() === auth.uid",
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "moves": {
+          "$move": {
+            ".write": "auth != null && !data.exists() && newData.exists() && $move.matches(/^m[0-9]{6}$/) && root.child('tables').child($table).child('seats').child('s' + newData.child('seat').val()).child('uid').val() === auth.uid",
+            ".validate": "newData.hasChildren(['seat', 'type'])",
+            "seat": { ".validate": "newData.isNumber()" },
+            "type": { ".validate": "newData.val().matches(/^(discard|play|go|again)$/)" },
+            "card": { ".validate": "newData.isNumber()" },
+            "cards": { "$i": { ".validate": "newData.isNumber()" } },
+            "seed": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "chat": {
+          "$message": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('tables').child($table).child('seats').child('s' + newData.child('seat').val()).child('uid').val() === auth.uid",
+            ".validate": "newData.hasChildren(['seat', 'text'])",
+            "seat": { ".validate": "newData.isNumber()" },
+            "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}
