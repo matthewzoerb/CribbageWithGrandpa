@@ -1,5 +1,5 @@
 /* The end of a game lost by more than 30 points: a skunk pops up, spins
- * around, braces itself and lets go. If it was more than 60, two skunks do it, one standing on the other.
+ * around, braces itself and lets go. If it was more than 60, two skunks do it side by side.
  * The joke is all in the picture, with no sound. Timings are in style.css. */
 const Skunk = (() => {
   'use strict';
