@@ -344,7 +344,7 @@
       text = `Waiting for ${others(v)}`;
     } else if (v.phase === 'play' && myMove(v)) {
       text = 'Your turn. Play a card';
-      if (picked.length) act = `Play the ${C.cardName(picked[0])}`;
+      if (picked.length) act = 'Play this card'; // always the same length, so nothing moves
       else if (!C.legalCards(v.hand, v.count).length) { text = 'You cannot play'; act = 'Say go'; }
     } else if (v.phase === 'play') {
       text = `Waiting for ${nameOf(v.turn)}`;

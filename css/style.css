@@ -144,10 +144,12 @@ figure { text-align: center; }
 .card svg { position: absolute; right: .5rem; bottom: .5rem; width: 2.8rem; fill: currentColor; }
 .card.back { background: repeating-linear-gradient(45deg, #1553b5 0 .5rem, #3c74cc .5rem 1rem); border: .35rem solid var(--paper); }
 
-#banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .3rem 1rem; min-height: 4.4rem; padding: .4rem 1rem; border-radius: .6rem; background: var(--baize-deep); }
+/* A fixed height with room for two lines, so the cards below never move */
+#banner { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: 6.4rem; padding: .3rem 1rem; border-radius: .6rem; background: var(--baize-deep); }
 #banner.mine { background: var(--paper); color: var(--ink); }
 #message { font-size: 1.8rem; font-weight: 700; line-height: 1.1; }
-#news { font-size: 1.25rem; }
+#news { font-size: 1.25rem; line-height: 1.15; }
+#act { flex: none; }
 #hand { display: flex; justify-content: center; gap: .6rem; padding-top: 1rem; min-height: 10.8rem; }
 #hand .card { flex: 0 1 7.3rem; width: auto; height: 9.8rem; }
 #hand .card b { font-size: 4.2rem; }
@@ -166,6 +168,8 @@ figure { text-align: center; }
 #chat-form label { display: block; margin-bottom: .3rem; font-weight: 700; }
 #chat-form input { border: .15rem solid var(--ink); margin-bottom: .4rem; }
 #chat-form button { width: 100%; background: var(--side0); color: #fff; font-size: 1.3rem; }
+
+@media (max-aspect-ratio: 17/10) { #banner { height: 9.2rem; } }
 
 /* Skunk: pops up (0s), spins (0.7s), braces (2.3s), lets go (3.4s), headline (4.8s) */
 #skunk { position: fixed; inset: 0; z-index: 5; overflow: hidden; background: radial-gradient(circle at 38vw 60vh, #f4e3a1 0 42vmin, #000b 42.3vmin); cursor: pointer; animation: shake .09s linear 3.4s 14 alternate; }
@@ -206,6 +210,8 @@ figure { text-align: center; }
   #table { grid-template-columns: minmax(0, 1fr); }
   #play { order: -1; }
   #board { display: none; }
+  #banner { height: 11rem; }
+  #act { font-size: 1.25rem; padding: .5rem .8rem; }
   dialog form { grid-template-columns: 1fr; }
   dialog .my-look { width: 8rem; margin: auto; }
   .player .avatar, .players4 .player .avatar { width: 4.2rem; }
