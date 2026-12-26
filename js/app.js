@@ -223,8 +223,11 @@
   /* ---------- Chat ---------- */
 
   function drawChat() {
-    $('talk').innerHTML = Online.chat.map(m =>
-      `<p class="${m.seat === 0 ? 'me' : ''}"><b>${esc(nameOf(m.seat))}</b> ${esc(m.text)}</p>`).join('');
+    // The name appears once above a run of messages from the same person.
+    $('talk').innerHTML = Online.chat.map((m, i, all) => {
+      const name = i && all[i - 1].seat === m.seat ? '' : `<b>${esc(nameOf(m.seat))}</b> `;
+      return `<p class="${m.seat === 0 ? 'me' : ''}">${name}${esc(m.text)}</p>`;
+    }).join('');
     $('talk').scrollTop = $('talk').scrollHeight;
   }
   $('chat-form').addEventListener('submit', e => {
