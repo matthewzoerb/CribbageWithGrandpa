@@ -14,8 +14,14 @@
 <main id="start" class="page" hidden>
   <h1>Cribbage</h1>
   <form id="start-form">
-    <label for="name">Your name</label>
-    <input id="name" maxlength="14" autocomplete="given-name" required>
+    <div class="you">
+      <div class="my-look"></div>
+      <div>
+        <label for="name">Your name</label>
+        <input id="name" maxlength="14" autocomplete="given-name" required>
+        <button type="button" id="edit-look">Change your picture</button>
+      </div>
+    </div>
     <fieldset>
       <legend>How many players?</legend>
       <div class="choices">
@@ -55,7 +61,6 @@
   <section id="chat" aria-label="Chat">
     <h2>Chat</h2>
     <div id="talk" aria-live="polite" tabindex="0"></div>
-    <div id="quick"></div>
     <form id="chat-form">
       <label for="say">Your message</label>
       <input id="say" maxlength="200" autocomplete="off">
@@ -64,7 +69,18 @@
   </section>
 </main>
 
+<!-- Change your picture -->
+<dialog id="look" aria-labelledby="look-title">
+  <h2 id="look-title">Your picture</h2>
+  <form method="dialog">
+    <div class="my-look"></div>
+    <div id="look-options"></div>
+    <button class="main">Done</button>
+  </form>
+</dialog>
+
 <script src="js/engine.js"></script>
+<script src="js/avatar.js"></script>
 <script src="js/online.js"></script>
 <script src="js/app.js"></script>
 </body>

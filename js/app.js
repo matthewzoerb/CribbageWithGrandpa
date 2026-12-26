@@ -5,7 +5,6 @@
   const $ = id => document.getElementById(id);
   const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
-  const QUICK = ['Good hand!', 'Nice play!', 'Back soon', 'Good game!'];
   const FACE = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
   const SUIT = [
     'M50 6C38 30 8 42 8 66c0 22 26 28 37 11-1 9-5 15-12 19h34c-7-4-11-10-12-19 11 17 37 11 37-11C92 42 62 30 50 6Z',
@@ -19,6 +18,41 @@
   const card = (c, extra = '') => `<div class="${cardClass(c)} ${extra}" role="img" aria-label="${C.cardName(c)}">${cardInner(c)}</div>`;
 
   let picked = [];
+
+  /* ---------- Your picture ---------- */
+
+  let look;
+  try { look = JSON.parse(localStorage.getItem('cribbage-look')); } catch {}
+  look = Avatar.clean(look);
+
+  function drawLook() {
+    for (const box of document.querySelectorAll('.my-look')) box.innerHTML = Avatar.draw(look);
+    // The small pictures show each choice on your own face.
+    for (const box of $('look-options').querySelectorAll('[data-try]')) {
+      box.innerHTML = Avatar.draw({ ...look, ...JSON.parse(box.dataset.try) });
+    }
+  }
+  function buildLookOptions() {
+    const choice = (key, i, name, inner) => `<label title="${name}"><input type="radio" name="${key}" value="${i}"
+      aria-label="${name}"${look[key] === i ? ' checked' : ''}>${inner}</label>`;
+    const row = (title, inner) => `<fieldset><legend>${title}</legend><div>${inner}</div></fieldset>`;
+    const swatches = (title, key) => row(title, Avatar.COLORS[key].map(([name, color], i) =>
+      choice(key, i, name, `<span class="swatch" style="background:${color}"></span>`)).join(''));
+    const face = change => `<span class="face" data-try='${JSON.stringify(change)}'></span>`;
+    $('look-options').innerHTML =
+      row('Hair', Avatar.HAIR.map((name, i) => choice('hair', i, name, face({ hair: i, cap: false }))).join(''))
+      + swatches('Hair color', 'hairColor') + swatches('Skin', 'skin') + swatches('Shirt', 'shirt')
+      + row('Extras', Object.entries(Avatar.EXTRAS).map(([key, name]) => `<label title="${name}"><input type="checkbox"
+        name="${key}" aria-label="${name}"${look[key] ? ' checked' : ''}>${face({ [key]: true })}</label>`).join(''));
+  }
+  $('look-options').addEventListener('change', ({ target }) => {
+    look[target.name] = target.type === 'checkbox' ? target.checked : Number(target.value);
+    try { localStorage.setItem('cribbage-look', JSON.stringify(look)); } catch {}
+    drawLook();
+  });
+  $('edit-look').addEventListener('click', () => $('look').showModal());
+  buildLookOptions();
+  drawLook();
 
   /* ---------- Which screen is showing ---------- */
 
@@ -36,7 +70,7 @@
     const name = $('name').value.trim() || 'You';
     try { localStorage.setItem('cribbage-name', name); } catch {}
     picked = [];
-    Online.open({ name, players: Number(new FormData(e.target).get('players')) });
+    Online.open({ name, look, players: Number(new FormData(e.target).get('players')) });
     drawWaiting();
     location.hash = 'waiting';
   });
@@ -44,7 +78,7 @@
   function drawWaiting() {
     const { names } = Online;
     $('seats').innerHTML = names.map((n, i) =>
-      `<li><b>${esc(n)}</b> ${i ? 'sample player' : 'you'}${names.length === 4 && i === 2 ? ', your partner' : ''}</li>`).join('');
+      `<li>${Avatar.draw(Online.looks[i])}<span><b>${esc(n)}</b> ${i ? 'sample player' : 'you'}${names.length === 4 && i === 2 ? ', your partner' : ''}</span></li>`).join('');
     $('invite').value = 'The link will appear here';
   }
   $('copy').addEventListener('click', async () => {
@@ -76,8 +110,9 @@
   }
 
   /** A wooden board: up the left street, down the middle, up the right to 121. */
+  const gapFor = lanes => lanes > 2 ? 29 : 40;
   function hole(n, lane, lanes) {
-    const off = (lane - (lanes - 1) / 2) * 24;
+    const off = (lane - (lanes - 1) / 2) * gapFor(lanes);
     if (n <= 0) return [55 + off, 528 - n * 14];
     if (n >= 121) return [245, 44];
     const street = Math.floor((n - 1) / 40), step = (n - 1) % 40;
@@ -88,7 +123,7 @@
     const lanes = v.scores.length;
     let out = '';
     for (let lane = 0; lane < lanes; lane++) {
-      const r = 47.5 - (lane - (lanes - 1) / 2) * 24;
+      const r = 47.5 - (lane - (lanes - 1) / 2) * gapFor(lanes);
       const [x] = hole(1, lane, lanes), [m] = hole(41, lane, lanes), [z] = hole(81, lane, lanes);
       const r2 = Math.abs(z - m) / 2;
       out += `<path class="track side${lane}" d="M${x} 542V100A${r} ${r} 0 0 1 ${m} 100V501A${r2} ${r2} 0 0 0 ${z} 501V100"/>`;
@@ -101,18 +136,24 @@
     for (let lane = 0; lane < lanes; lane++) {
       for (const n of [v.back[lane] || -1, v.scores[lane]]) {
         const [cx, cy] = hole(n, lane, lanes);
-        out += `<circle class="peg side${lane}" cx="${cx}" cy="${cy}" r="8"/>`;
+        out += `<circle class="peg side${lane}" cx="${cx}" cy="${cy}" r="${lanes > 2 ? 13 : 17}"/>`
+          + `<circle class="shine" cx="${cx - 4}" cy="${cy - 4}" r="3.5"/>`;
       }
     }
-    return `<svg viewBox="0 0 300 590" role="img" aria-label="Cribbage board">${out}</svg>`;
+    return `<svg viewBox="4 12 292 574" role="img" aria-label="Cribbage board">${out}</svg>`;
   }
 
   function drawOthers(v) {
+    $('others').className = `players${v.players}`;
     $('others').innerHTML = Online.names.map((n, seat) => seat === v.seat ? '' : `
       <div class="player side${C.sideOf(v.players, seat)}${v.turn === seat ? ' turn' : ''}">
+        ${Avatar.draw(Online.looks[seat], v.cardsLeft[seat])}
         <b>${esc(n)}</b>
-        <span>${[v.dealer === seat && 'Dealer', v.players === 4 && seat === 2 && 'Your partner',
-          `${v.cardsLeft[seat]} cards`].filter(Boolean).join(', ')}</span>
+        <div>
+          ${v.players === 4 && seat === 2 ? '<span>Partner</span>' : ''}
+          ${v.dealer === seat ? '<span>Dealer</span>' : ''}
+          <span class="unseen">${v.cardsLeft[seat]} cards</span>
+        </div>
       </div>`).join('');
   }
 
@@ -182,8 +223,6 @@
       `<p class="${m.seat === 0 ? 'me' : ''}"><b>${esc(nameOf(m.seat))}</b> ${esc(m.text)}</p>`).join('');
     $('talk').scrollTop = $('talk').scrollHeight;
   }
-  $('quick').innerHTML = QUICK.map(q => `<button type="button">${q}</button>`).join('');
-  $('quick').addEventListener('click', e => { if (e.target.matches('button')) Online.say(e.target.textContent); });
   $('chat-form').addEventListener('submit', e => {
     e.preventDefault();
     const text = $('say').value.trim();

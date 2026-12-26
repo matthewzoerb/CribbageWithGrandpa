@@ -11,6 +11,7 @@ but players are not connected to each other yet. The table shows one sample hand
 - `index.html`: the three screens (start, waiting for players, table)
 - `css/style.css`: how it looks
 - `js/engine.js`: the rules and scoring
+- `js/avatar.js`: draws the players and the choices for changing your picture
 - `js/online.js`: a placeholder for the connection between players
 - `js/app.js`: draws the screens and handles clicks
 - `test/`: tests for the rules; run `npm test` (needs Node.js, nothing to install)

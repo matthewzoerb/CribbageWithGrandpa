@@ -7,7 +7,7 @@
   --baize: #0d4738; --baize-deep: #083127; --paper: #fffdf7; --ink: #16130f; --wood: #dba765; --turn: #ffd84d;
   --side0: #1553b5; --side1: #b3201f; --side2: #5b2a86;
   /* Everything is sized in rem, so the whole site grows with the window. */
-  font-size: clamp(17px, min(1.55vw, 2.75vh), 36px);
+  font-size: clamp(16px, min(1.55vw, 2.75vh), 36px);
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
@@ -38,27 +38,60 @@ fieldset { border: 0; padding: 0; margin: 1.5rem 0; }
 .choices input:focus-visible + span { outline: .25rem solid var(--turn); outline-offset: .15rem; }
 .page .main { width: 100%; font-size: 1.8rem; }
 #seats { list-style: none; margin: 0 0 1.5rem; padding: 0; }
-#seats li { padding: .6rem 0; border-bottom: 2px solid #ffffff55; }
+#seats li { display: flex; align-items: center; gap: 1rem; padding: .3rem 0; border-bottom: 2px solid #ffffff55; }
 .row { display: flex; gap: .6rem; margin-bottom: 1.5rem; }
 .row button { flex: none; }
 
+#seats .avatar { width: 4rem; }
+.you { display: flex; align-items: center; gap: 1.2rem; }
+.you > div:last-child { flex: 1; }
+.you .my-look { flex: none; width: 9rem; }
+#edit-look { margin-top: .6rem; font-size: 1.2rem; }
+
+/* Your picture */
+dialog { width: min(100% - 1rem, 46rem); max-height: calc(100% - 1rem); border: 0; border-radius: 1rem; padding: 1rem 1.5rem; background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: #000a; }
+dialog h2 { font-size: 1.8rem; }
+dialog form { display: grid; grid-template-columns: 12rem 1fr; gap: .5rem 2rem; align-items: center; }
+dialog .main { grid-column: 1 / -1; }
+dialog fieldset { margin: .3rem 0; }
+dialog legend { font-weight: 700; margin: 0; }
+dialog fieldset div { display: flex; flex-wrap: wrap; gap: .5rem; }
+dialog label { position: relative; }
+dialog label input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
+dialog label span { display: block; width: 4.2rem; border: .2rem solid #b9b2a2; border-radius: .6rem; overflow: hidden; }
+.swatch { height: 2.8rem; }
+dialog input:checked + span { border-color: var(--ink); box-shadow: 0 0 0 .2rem var(--turn); }
+dialog input:focus-visible + span { outline: .25rem solid var(--side0); outline-offset: .2rem; }
+dialog .main:focus-visible { outline-color: var(--side0); }
+
 /* Table */
-#table { flex: 1; display: grid; grid-template-columns: 13rem minmax(0, 1fr) 17rem; gap: 1rem; padding: .8rem; }
+#table { flex: 1; display: grid; grid-template-columns: 14rem minmax(0, 1fr) 17rem; gap: 1rem; padding: .8rem; }
 #score, #chat, #play { display: flex; flex-direction: column; gap: .6rem; }
 .side0 { --side: var(--side0); } .side1 { --side: var(--side1); } .side2 { --side: var(--side2); }
 
 #scores { display: grid; gap: .3rem; }
 #scores div { display: flex; align-items: center; justify-content: space-between; gap: .5rem; background: var(--side); padding: .1rem .7rem; border-radius: .5rem; line-height: 1.1; }
-#scores b { font-size: 2.6rem; }
+#scores b { flex: none; font-size: 2.6rem; }
 #board { flex: 1 1 0; min-height: 18rem; background: var(--wood); border-radius: 1rem; box-shadow: inset 0 -.3rem 0 #a8743a; }
 #board svg { width: 100%; height: 100%; display: block; }
 .track { fill: none; stroke: var(--side); stroke-width: 17; opacity: .22; }
 .hole { fill: #4b2c10; }
-.peg { fill: var(--side); stroke: #fff; stroke-width: 2; }
+.peg { fill: var(--side); stroke: #fff; stroke-width: 2.5; }
+.shine { fill: #ffffff90; }
 
 #others { display: flex; gap: .6rem; }
-.player { flex: 1; background: var(--baize-deep); border-left: .6rem solid var(--side); border-radius: .5rem; padding: .3rem .7rem; }
-.player b { display: block; font-size: 1.5rem; line-height: 1.15; }
+.player { flex: 1; display: grid; grid-template: "pic name" 1fr "pic tags" 1fr / auto 1fr; column-gap: .6rem; background: var(--baize-deep); border-left: .6rem solid var(--side); border-radius: .5rem; padding: .3rem .5rem 0; }
+.player .avatar { grid-area: pic; width: 6.6rem; }
+.player div { grid-area: tags; }
+.player b { display: block; font-size: 1.5rem; line-height: 1.15; overflow-wrap: anywhere; grid-area: name; align-self: end; }
+/* Three others across: the name gets the full width */
+.players4 .player { grid-template: "name name" auto "pic tags" auto / auto 1fr; }
+.players4 .player div { align-self: center; }
+.players4 .player .avatar { width: 4.9rem; }
+.player span { display: block; }
+.avatar { display: block; width: 100%; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .player.turn { background: var(--turn); color: var(--ink); }
 
 #felt { flex: 1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.2rem; }
@@ -68,17 +101,17 @@ figure { text-align: center; }
 .count { text-align: center; font-size: 1.4rem; }
 .count b { display: block; font-size: 4.5rem; line-height: 1; }
 
-.card { position: relative; display: block; flex: none; width: 6rem; height: 8.4rem; padding: 0; background: var(--paper); color: var(--ink); border-radius: .6rem; box-shadow: 0 .15rem .3rem #0006; }
+.card { position: relative; display: block; flex: none; width: 5.2rem; height: 7.2rem; padding: 0; background: var(--paper); color: var(--ink); border-radius: .6rem; box-shadow: 0 .15rem .3rem #0006; }
 .card.red { color: #c3121b; }
-.card b { position: absolute; left: .4rem; top: .1rem; font-size: 3.4rem; line-height: 1.1; letter-spacing: -.05em; }
-.card svg { position: absolute; right: .5rem; bottom: .5rem; width: 3.3rem; fill: currentColor; }
+.card b { position: absolute; left: .4rem; top: .1rem; font-size: 3rem; line-height: 1.1; letter-spacing: -.05em; }
+.card svg { position: absolute; right: .5rem; bottom: .5rem; width: 2.8rem; fill: currentColor; }
 .card.back { background: repeating-linear-gradient(45deg, #1553b5 0 .5rem, #3c74cc .5rem 1rem); border: .35rem solid var(--paper); }
 
 #banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .3rem 1rem; min-height: 4.4rem; padding: .4rem 1rem; border-radius: .6rem; background: var(--baize-deep); }
 #banner.mine { background: var(--paper); color: var(--ink); }
 #message { font-size: 1.8rem; font-weight: 700; line-height: 1.1; }
-#hand { display: flex; justify-content: center; gap: .6rem; padding-top: 1rem; min-height: 11.6rem; }
-#hand .card { flex: 0 1 7.3rem; width: auto; height: 10.4rem; }
+#hand { display: flex; justify-content: center; gap: .6rem; padding-top: 1rem; min-height: 10.8rem; }
+#hand .card { flex: 0 1 7.3rem; width: auto; height: 9.8rem; }
 #hand .card b { font-size: 4.2rem; }
 #hand .card svg { width: 55%; }
 #hand .card:hover:enabled { background: #fff3c9; }
@@ -90,8 +123,6 @@ figure { text-align: center; }
 #talk p { margin-bottom: .5rem; overflow-wrap: anywhere; }
 #talk b { display: block; font-size: 1.05rem; color: var(--side1); }
 #talk .me b { color: var(--side0); }
-#quick { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
-#quick button { background: #e6e0cf; padding: .3rem; }
 #chat-form { flex: none; }
 #chat :focus-visible { outline-color: #1553b5; outline-offset: 0; }
 #chat-form label { display: block; margin-bottom: .3rem; font-weight: 700; }
@@ -103,6 +134,11 @@ figure { text-align: center; }
   #table { grid-template-columns: minmax(0, 1fr); }
   #play { order: -1; }
   #board { display: none; }
+  dialog form { grid-template-columns: 1fr; }
+  dialog .my-look { width: 8rem; margin: auto; }
+  .player .avatar, .players4 .player .avatar { width: 4.2rem; }
+  .players4 .player { grid-template: "name" auto "pic" auto "tags" 1.6rem / 1fr; }
+  .player b { font-size: 1.25rem; }
   .card { width: 4rem; height: 6rem; }
   .card b { font-size: 2.2rem; } .card svg { width: 2.1rem; }
   #hand { gap: .3rem; min-height: 0; }

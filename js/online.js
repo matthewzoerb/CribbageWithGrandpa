@@ -6,15 +6,19 @@
  */
 const Online = (() => {
   'use strict';
-  const SAMPLE_NAMES = ['Ruth', 'Walter', 'June'];
-  let state, names, chat;
+  const SAMPLES = [
+    { name: 'Ruth', look: { skin: 0, hair: 3, hairColor: 0, shirt: 2, glasses: true } },
+    { name: 'Walter', look: Avatar.DEFAULT },
+    { name: 'June', look: { skin: 3, hair: 2, hairColor: 1, shirt: 1 } },
+  ];
+  let state, people, chat;
 
   const table = {
     onChange: () => {},
 
     /** Open a table. The sample deals a hand in which you lead. */
-    open({ name, players }) {
-      names = [name, ...SAMPLE_NAMES.slice(0, players - 1)];
+    open({ name, look, players }) {
+      people = [{ name, look }, ...SAMPLES.slice(0, players - 1)];
       chat = [{ seat: 1, text: 'Hello! Ready when you are.' }];
       state = Cribbage.newGame({ players, seed: 5 });
       state.dealer = players - 1;
@@ -28,7 +32,8 @@ const Online = (() => {
       table.onChange();
     },
     get isOpen() { return Boolean(state); },
-    get names() { return names; },
+    get names() { return people.map(p => p.name); },
+    get looks() { return people.map(p => p.look); },
     get chat() { return chat; },
     get view() { return Cribbage.viewFor(state, 0); },
 
