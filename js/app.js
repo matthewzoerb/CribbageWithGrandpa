@@ -109,38 +109,42 @@
     $('board').innerHTML = board(v);
   }
 
-  /** A wooden board: up the left street, down the middle, up the right to 121. */
-  const gapFor = lanes => lanes > 2 ? 29 : 40;
+  /** A wooden board: four streets of 30 holes, up, down, up and down to 121. */
+  const TOP = 93, BOTTOM = 495, STREET = 72;
+  const laneOffset = (lane, lanes) => (lane - (lanes - 1) / 2) * (lanes > 2 ? 19 : 28);
   function hole(n, lane, lanes) {
-    const off = (lane - (lanes - 1) / 2) * gapFor(lanes);
-    if (n <= 0) return [55 + off, 528 - n * 14];
-    if (n >= 121) return [245, 44];
-    const street = Math.floor((n - 1) / 40), step = (n - 1) % 40;
-    const along = step * 9.2 + Math.floor(step / 5) * 6;
-    return street === 1 ? [150 - off, 100 + along] : [(street ? 245 : 55) + off, 501 - along];
+    const off = laneOffset(lane, lanes);
+    if (n <= 0) return [46 + off, BOTTOM + 18 - n * 13];
+    if (n >= 121) return [262, 552];
+    const street = Math.floor((n - 1) / 30), step = (n - 1) % 30;
+    const along = step * 13 + Math.floor(step / 5) * 5;
+    // The lanes swap sides each time the track turns back.
+    return street % 2 ? [46 + street * STREET - off, TOP + along] : [46 + street * STREET + off, BOTTOM - along];
   }
   function board(v) {
     const lanes = v.scores.length;
     let out = '';
     for (let lane = 0; lane < lanes; lane++) {
-      const r = 47.5 - (lane - (lanes - 1) / 2) * gapFor(lanes);
-      const [x] = hole(1, lane, lanes), [m] = hole(41, lane, lanes), [z] = hole(81, lane, lanes);
-      const r2 = Math.abs(z - m) / 2;
-      out += `<path class="track side${lane}" d="M${x} 542V100A${r} ${r} 0 0 1 ${m} 100V501A${r2} ${r2} 0 0 0 ${z} 501V100"/>`;
+      const off = laneOffset(lane, lanes), up = STREET / 2 - off, down = STREET / 2 + off;
+      const x = [1, 31, 61, 91].map(n => hole(n, lane, lanes)[0]);
+      out += `<path class="track side${lane}" d="M${x[0]} 532V${TOP}A${up} ${up} 0 0 1 ${x[1]} ${TOP}V${BOTTOM}
+        A${down} ${down} 0 0 0 ${x[2]} ${BOTTOM}V${TOP}A${up} ${up} 0 0 1 ${x[3]} ${TOP}V${BOTTOM + 6}"/>`;
       for (let n = -1; n <= 120; n++) {
         const [cx, cy] = hole(n, lane, lanes);
-        out += `<circle class="hole" cx="${cx}" cy="${cy}" r="2.6"/>`;
+        out += `<circle class="hole${n > 0 && n % 30 === 0 ? ' mark' : ''}" cx="${cx}" cy="${cy}" r="4.6"/>`;
       }
     }
-    out += '<circle class="hole" cx="245" cy="44" r="5"/>';
+    out += '<circle class="hole mark" cx="262" cy="552" r="6"/>';
+    [[30, 82, TOP], [60, 154, BOTTOM], [90, 226, TOP], [120, 262, BOTTOM + 28]].forEach(([n, x, y]) => {
+      out += `<text x="${x}" y="${y + 6}">${n}</text>`;
+    });
     for (let lane = 0; lane < lanes; lane++) {
       for (const n of [v.back[lane] || -1, v.scores[lane]]) {
         const [cx, cy] = hole(n, lane, lanes);
-        out += `<circle class="peg side${lane}" cx="${cx}" cy="${cy}" r="${lanes > 2 ? 13 : 17}"/>`
-          + `<circle class="shine" cx="${cx - 4}" cy="${cy - 4}" r="3.5"/>`;
+        out += `<circle class="peg side${lane}" cx="${cx}" cy="${cy}" r="7"/>`;
       }
     }
-    return `<svg viewBox="4 12 292 574" role="img" aria-label="Cribbage board">${out}</svg>`;
+    return `<svg viewBox="8 34 292 534" role="img" aria-label="Cribbage board">${out}</svg>`;
   }
 
   function drawOthers(v) {
